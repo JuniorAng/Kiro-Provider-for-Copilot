@@ -6,25 +6,13 @@ import { resolveRequestFields, thinkingConfigurationSchema } from "./kiro/effort
 import { listAvailableModels } from "./kiro/models";
 import { streamKiroChat } from "./kiro/stream";
 import { KiroHttpError } from "./kiro/wire";
+import { isDataPartValue, runtimeDataPartCtor, runtimeThinkingPartCtor } from "./runtimeParts";
 import type { KiroStatusBar } from "./statusBar";
 import type { KiroCredential, KiroModel, KiroModelList } from "./types";
 
 const CATALOG_TTL_MS = 5 * 60_000;
 /** Reasoning text that only shows dots or whitespace is not worth a thinking part. */
 const EMPTY_REASONING = /^[\s.…]*$/;
-
-type ThinkingPartCtor = new (value: string | string[], id?: string, metadata?: Record<string, unknown>) => unknown;
-
-/** Runtime VS Code builds expose LanguageModelThinkingPart without a proposed-API flag. */
-function getThinkingPartCtor(): ThinkingPartCtor | undefined {
-  const ns: unknown = vscode;
-  if (ns && typeof ns === "object" && "LanguageModelThinkingPart" in ns) {
-    const value = ns.LanguageModelThinkingPart;
-    // typeof narrowing alone cannot express a constructor signature here.
-    if (typeof value === "function") return value as ThinkingPartCtor;
-  }
-  return undefined;
-}
 
 function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -69,7 +57,7 @@ function estimatePartTokens(part: unknown): number {
   if (part instanceof vscode.LanguageModelToolResultPart) {
     return Math.ceil(JSON.stringify(part.content).length / 4);
   }
-  if (part instanceof vscode.LanguageModelDataPart) {
+  if (isDataPartValue(vscode, part)) {
     return part.mimeType.startsWith("image/") ? Math.ceil(part.data.length / 1000) : Math.ceil(part.data.length / 4);
   }
   return 0;
@@ -171,7 +159,7 @@ export class KiroChatProvider implements vscode.LanguageModelChatProvider, vscod
   ): Promise<void> {
     const abort = new AbortController();
     const cancel = token.onCancellationRequested(() => abort.abort());
-    const thinkingPart = getThinkingPartCtor();
+    const thinkingPart = runtimeThinkingPartCtor(vscode);
     let thinking = false;
     const closeThinking = () => {
       if (!thinking || !thinkingPart) return;
@@ -225,10 +213,11 @@ export class KiroChatProvider implements vscode.LanguageModelChatProvider, vscod
               throw new Error(`Kiro refused this request${detail ? ` (${detail})` : "."}`);
             }
             const u = ev.tokenUsage;
-            if (u) {
+            const dataPart = runtimeDataPartCtor(vscode);
+            if (u && dataPart) {
               const prompt = u.uncachedInputTokens + u.cacheReadInputTokens + u.cacheWriteInputTokens;
-              progress.report(
-                new vscode.LanguageModelDataPart(
+              const usagePart =
+                new dataPart(
                   new TextEncoder().encode(
                     JSON.stringify({
                       prompt_tokens: prompt,
@@ -238,8 +227,8 @@ export class KiroChatProvider implements vscode.LanguageModelChatProvider, vscod
                     }),
                   ),
                   "usage",
-                ),
-              );
+                ) as unknown as vscode.LanguageModelResponsePart;
+              progress.report(usagePart);
             }
             break;
           }

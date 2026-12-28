@@ -8,10 +8,10 @@
     "type": "git",
     "url": "https://github.com/JuniorAng/Kiro-Provider-for-Copilot.git"
   },
-  "version": "0.1.4",
+  "version": "0.1.5",
   "license": "MIT",
   "engines": {
-    "vscode": "^1.116.0"
+    "vscode": "^1.115.0"
   },
   "categories": [
     "AI",
@@ -111,7 +111,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@types/vscode": "1.116.0",
+    "@types/vscode": "1.115.0",
     "typescript": "^5.9.2"
   }
 }
