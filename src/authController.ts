@@ -1,8 +1,37 @@
 import type * as vscode from "vscode";
 import { KiroAuthError, needsRefresh, refreshCredential } from "./auth/kiroAuth";
-import type { KiroCredential } from "./types";
+import { KIRO_BUILDER_ID_PROFILE_ARN } from "./kiro/wire";
+import type { KiroCredential, KiroLoginPreferences, KiroSignInMethod } from "./types";
 
 const SECRET_KEY = "kiroProvider.credential";
+const PREFS_KEY = "kiroProvider.loginPreferences";
+const SIGN_IN_METHODS: readonly KiroSignInMethod[] = ["idc", "builder", "google", "github", "apikey"];
+
+/** Reads saved preferences leniently; malformed values are dropped field by field. */
+function parsePreferences(raw: unknown): KiroLoginPreferences {
+  if (typeof raw !== "object" || raw === null) return {};
+  const c = raw as Record<string, unknown>;
+  const prefs: KiroLoginPreferences = {};
+  if (typeof c.method === "string" && SIGN_IN_METHODS.includes(c.method as KiroSignInMethod)) {
+    prefs.method = c.method as KiroSignInMethod;
+  }
+  for (const key of ["idcStartUrl", "idcRegion", "apiKeyRegion", "lastProfileArn"] as const) {
+    const value = c[key];
+    if (typeof value === "string" && value.trim()) prefs[key] = value.trim();
+  }
+  return prefs;
+}
+
+/** Sign-in state that an existing credential implies, for users upgrading from earlier versions. */
+function prefsFromCredential(cred: KiroCredential): KiroLoginPreferences {
+  if (cred.kind === "api_key") return { method: "apikey", apiKeyRegion: cred.region };
+  const prefs: KiroLoginPreferences = cred.kiroProfileArn ? { lastProfileArn: cred.kiroProfileArn } : {};
+  if (cred.kiroClientId && cred.kiroOidcRegion) {
+    if (cred.kiroProfileArn === KIRO_BUILDER_ID_PROFILE_ARN) return { ...prefs, method: "builder" };
+    return { ...prefs, method: "idc", idcRegion: cred.kiroOidcRegion };
+  }
+  return prefs;
+}
 
 /** Parses the stored JSON; anything malformed counts as signed out. */
 function parseCredential(raw: unknown): KiroCredential | undefined {
@@ -54,8 +83,35 @@ export class KiroAuthController {
     await this.secrets.store(SECRET_KEY, JSON.stringify(cred));
   }
 
+  /** Removes the credential only; remembered sign-in preferences stay for the next login. */
   async clear(): Promise<void> {
     await this.secrets.delete(SECRET_KEY);
+  }
+
+  /** Saved sign-in preferences, seeded from the current credential when none were saved yet. */
+  async preferences(): Promise<KiroLoginPreferences> {
+    const raw = await this.secrets.get(PREFS_KEY);
+    let prefs: KiroLoginPreferences = {};
+    try {
+      prefs = raw ? parsePreferences(JSON.parse(raw)) : {};
+    } catch {
+      prefs = {};
+    }
+    if (prefs.method) return prefs;
+    const cred = await this.current();
+    return cred ? { ...prefsFromCredential(cred), ...prefs } : prefs;
+  }
+
+  /** Merges non-empty string fields into the remembered preferences and persists them. */
+  async savePreferences(patch: KiroLoginPreferences): Promise<KiroLoginPreferences> {
+    const current = await this.preferences();
+    const merged: Record<string, unknown> = { ...current };
+    for (const [key, value] of Object.entries(patch)) {
+      if (typeof value === "string" && value.trim()) merged[key] = value.trim();
+    }
+    const next = parsePreferences(merged);
+    await this.secrets.store(PREFS_KEY, JSON.stringify(next));
+    return next;
   }
 
   private async refresh(cred: KiroCredential): Promise<KiroCredential> {

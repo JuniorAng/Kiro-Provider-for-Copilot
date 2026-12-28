@@ -22,7 +22,7 @@ Login tokens are stored only in VS Code SecretStorage and are kept separate from
 ```bash
 npm install
 npm run build
-code --install-extension kiro-provider-for-copilot-0.1.1.vsix
+code --install-extension kiro-provider-for-copilot-0.1.2.vsix
 ```
 
 Or press F5 in VS Code to run the Extension Development Host.
@@ -31,7 +31,7 @@ Requires VS Code 1.116+. Tested on 1.151.1 and compatible with 1.138.0. The thin
 
 ## Usage
 
-1. `Ctrl+Shift+P` → **Kiro: Sign In**.
+1. `Ctrl+Shift+P` → **Kiro: Sign In**. The last sign-in method, IAM Identity Center start URL/region, and last-used profile are remembered and prefilled, including after sign-out or token expiry.
 2. Pick a login method:
    - **AWS IAM Identity Center (SSO)**: Start URL (e.g. `https://d-xxxxxxxxxx.awsapps.com/start`) and region (e.g. `ap-southeast-1`). Your browser opens to approve the device code.
    - **AWS Builder ID**

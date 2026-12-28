@@ -31,11 +31,14 @@ function abortOn(token: vscode.CancellationToken): AbortSignal {
 }
 
 /** Profile picker for IAM Identity Center accounts with several profiles. Returns the chosen ARN. */
-async function pickProfile(profiles: readonly KiroProfile[]): Promise<string | undefined> {
+async function pickProfile(profiles: readonly KiroProfile[], preferredArn?: string): Promise<string | undefined> {
+  const ordered = preferredArn
+    ? [...profiles].sort((a, b) => Number(b.arn === preferredArn) - Number(a.arn === preferredArn))
+    : profiles;
   const picked = await vscode.window.showQuickPick(
-    profiles.map((profile) => ({
+    ordered.map((profile) => ({
       label: profile.name || profile.arn.split("/").pop() || profile.arn,
-      description: profile.arn,
+      description: profile.arn === preferredArn ? `${profile.arn} (last used)` : profile.arn,
       detail: kiroProfileRegion(profile.arn),
       arn: profile.arn,
     })),
@@ -53,31 +56,43 @@ export function activate(context: vscode.ExtensionContext): void {
   const provider = new KiroChatProvider(controller, log, statusBar);
 
   async function signIn(): Promise<void> {
-    const method = await vscode.window.showQuickPick(SIGN_IN_METHODS, {
-      placeHolder: "Sign in to Kiro",
-      ignoreFocusOut: true,
-    });
+    const prefs = await controller.preferences();
+    const methods = prefs.method
+      ? [...SIGN_IN_METHODS].sort((a, b) => Number(b.id === prefs.method) - Number(a.id === prefs.method))
+      : SIGN_IN_METHODS;
+    const method = await vscode.window.showQuickPick(
+      methods.map((item) => ({
+        ...item,
+        description: item.id === prefs.method ? "Last used" : undefined,
+      })),
+      { placeHolder: "Sign in to Kiro", ignoreFocusOut: true },
+    );
     if (!method) return;
+    await controller.savePreferences({ method: method.id });
 
-    let startUrl = "";
-    let region = "";
+    let startUrl = `${prefs.idcStartUrl ?? ""}`;
+    let region = `${prefs.idcRegion ?? ""}`;
     if (method.id === "idc") {
       const url = await vscode.window.showInputBox({
         prompt: "IAM Identity Center start URL",
+        value: startUrl,
         placeHolder: "https://example.awsapps.com/start",
         ignoreFocusOut: true,
         validateInput: (v) => (/^https:\/\/\S+$/.test(v.trim()) ? undefined : "Enter an https URL."),
       });
       if (!url) return;
       startUrl = url.trim();
+      const savedRegion = prefs.idcRegion ?? "";
       const r = await vscode.window.showInputBox({
         prompt: "IAM Identity Center region",
+        value: savedRegion,
         placeHolder: "us-east-1",
         ignoreFocusOut: true,
         validateInput: (v) => (isKiroRegion(v.trim()) ? undefined : "Enter an AWS region such as us-east-1."),
       });
       if (!r) return;
       region = r.trim();
+      await controller.savePreferences({ method: "idc", idcStartUrl: startUrl, idcRegion: region });
     }
 
     let apiToken = "";
@@ -106,7 +121,14 @@ export function activate(context: vscode.ExtensionContext): void {
           let cred: KiroCredential;
           switch (method.id) {
             case "idc":
-              cred = await loginIdc({ startUrl, region, onCode, onProgress, signal, pickProfile });
+              cred = await loginIdc({
+                startUrl,
+                region,
+                onCode,
+                onProgress,
+                signal,
+                pickProfile: (profiles) => pickProfile(profiles, prefs.lastProfileArn),
+              });
               break;
             case "builder":
               cred = await loginBuilder({ onCode, onProgress, signal });
@@ -124,6 +146,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 if (!(e instanceof Error) || !/resolve to one region/i.test(e.message)) throw e;
                 const r = await vscode.window.showInputBox({
                   prompt: "Enter the Kiro API key's AWS region",
+                  value: prefs.apiKeyRegion ?? "",
                   placeHolder: "us-east-1",
                   ignoreFocusOut: true,
                   validateInput: (v) => (isKiroRegion(v.trim()) ? undefined : "Enter an AWS region such as us-east-1."),
@@ -133,6 +156,12 @@ export function activate(context: vscode.ExtensionContext): void {
               }
           }
           await controller.save(cred);
+          await controller.savePreferences({
+            method: method.id,
+            ...(method.id === "idc" ? { idcStartUrl: startUrl, idcRegion: region } : {}),
+            ...(cred.kind === "api_key" ? { apiKeyRegion: cred.region } : {}),
+            ...(cred.kind === "oauth" && cred.kiroProfileArn ? { lastProfileArn: cred.kiroProfileArn } : {}),
+          });
           provider.refreshModels();
           void statusBar.refresh(true).catch((e: unknown) => log(`usage refresh failed: ${e instanceof Error ? e.message : String(e)}`));
           log(`signed in (${method.id})`);

@@ -27,6 +27,17 @@ export interface KiroApiKeyCredential {
 
 export type KiroCredential = KiroOAuthCredential | KiroApiKeyCredential;
 
+export type KiroSignInMethod = "idc" | "builder" | "google" | "github" | "apikey";
+
+/** Non-credential sign-in state remembered across sign-outs and expired sessions. */
+export interface KiroLoginPreferences {
+  method?: KiroSignInMethod;
+  idcStartUrl?: string;
+  idcRegion?: string;
+  apiKeyRegion?: string;
+  lastProfileArn?: string;
+}
+
 export interface ThinkingSupport {
   /** Anthropic adaptive thinking (`thinking` + `output_config`) or GPT-style `reasoning.effort`. */
   mode: "anthropic-adaptive" | "effort";
