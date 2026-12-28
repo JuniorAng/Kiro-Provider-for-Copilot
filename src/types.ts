@@ -6,6 +6,8 @@ export interface KiroOAuthCredential {
   refresh: string;
   /** Epoch milliseconds. */
   expires: number;
+  /** Epoch milliseconds of the interactive login that minted this grant; survives refresh. */
+  authorizedAt?: number;
   /** Runtime/management AWS region, taken from the profile ARN. */
   region: string;
   /** Random login id minted at sign-in; survives refresh. */

@@ -4,7 +4,7 @@
  * OpenDesign provider's usage bar.
  */
 import * as vscode from "vscode";
-import { KiroAuthError } from "./auth/kiroAuth";
+import { DEFAULT_SESSION_EXPIRY_HOURS, KiroAuthError, sessionExpiresAt } from "./auth/kiroAuth";
 import type { KiroAuthController } from "./authController";
 import {
   fetchKiroUsage,
@@ -15,7 +15,7 @@ import {
   type KiroUsage,
 } from "./kiro/usage";
 import { KiroHttpError } from "./kiro/wire";
-import type { TokenUsage } from "./types";
+import type { KiroCredential, TokenUsage } from "./types";
 
 const CONFIG_SECTION = "kiroProvider";
 const CACHE_TTL_MS = 5 * 60_000;
@@ -30,6 +30,16 @@ function refreshIntervalMs(): number {
   return Math.min(Math.max(minutes, 1), 60) * 60_000;
 }
 
+function isExpiryCountdownEnabled(): boolean {
+  return vscode.workspace.getConfiguration(CONFIG_SECTION).get<boolean>("showExpiryCountdown", true);
+}
+
+/** Session expiry hours, clamped to 1-24. */
+function sessionExpiryHours(): number {
+  const hours = vscode.workspace.getConfiguration(CONFIG_SECTION).get<number>("sessionExpiryHours", DEFAULT_SESSION_EXPIRY_HOURS);
+  return Math.min(Math.max(hours, 1), 24);
+}
+
 /** Compact token count, e.g. "1.2K", "3.4M". */
 export function formatTokenCount(value: number): string {
   if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}B`;
@@ -42,7 +52,9 @@ export class KiroStatusBar implements vscode.Disposable {
   private readonly item: vscode.StatusBarItem;
   private readonly configListener: vscode.Disposable;
   private timer: NodeJS.Timeout | undefined;
+  private countdownTimer: NodeJS.Timeout | undefined;
   private inFlight: Promise<KiroUsage | undefined> | undefined;
+  private activeCredential: KiroCredential | undefined;
   private snapshot: KiroUsage | undefined;
   private lastFetchAt = 0;
   private error: string | undefined;
@@ -65,6 +77,11 @@ export class KiroStatusBar implements vscode.Disposable {
         this.applySetting();
       } else if (e.affectsConfiguration(`${CONFIG_SECTION}.usageRefreshInterval`)) {
         this.startPolling();
+      } else if (
+        e.affectsConfiguration(`${CONFIG_SECTION}.showExpiryCountdown`) ||
+        e.affectsConfiguration(`${CONFIG_SECTION}.sessionExpiryHours`)
+      ) {
+        this.render();
       }
     });
     this.applySetting();
@@ -72,6 +89,7 @@ export class KiroStatusBar implements vscode.Disposable {
 
   dispose(): void {
     this.stopPolling();
+    this.stopClock();
     this.configListener.dispose();
     this.item.dispose();
   }
@@ -80,9 +98,11 @@ export class KiroStatusBar implements vscode.Disposable {
     if (isStatusBarEnabled()) {
       this.item.show();
       this.startPolling();
+      this.startClock();
       this.render();
     } else {
       this.stopPolling();
+      this.stopClock();
       this.item.hide();
     }
   }
@@ -91,6 +111,17 @@ export class KiroStatusBar implements vscode.Disposable {
     if (!this.timer) return;
     clearInterval(this.timer);
     this.timer = undefined;
+  }
+
+  private stopClock(): void {
+    if (!this.countdownTimer) return;
+    clearInterval(this.countdownTimer);
+    this.countdownTimer = undefined;
+  }
+
+  private startClock(): void {
+    this.stopClock();
+    this.countdownTimer = setInterval(() => this.render(), 60_000);
   }
 
   private startPolling(): void {
@@ -128,6 +159,7 @@ export class KiroStatusBar implements vscode.Disposable {
     this.outputTokens = 0;
     this.cacheReadTokens = 0;
     this.contextTokens = 0;
+    this.activeCredential = undefined;
     this.render();
   }
 
@@ -149,6 +181,7 @@ export class KiroStatusBar implements vscode.Disposable {
 
   private async load(): Promise<KiroUsage | undefined> {
     let credential = await this.controller.current();
+    this.activeCredential = credential;
     if (!credential) {
       this.snapshot = undefined;
       this.error = undefined;
@@ -157,6 +190,7 @@ export class KiroStatusBar implements vscode.Disposable {
     }
     try {
       let usable = await this.controller.getAccess();
+      this.activeCredential = usable;
       let usage: KiroUsage | null;
       try {
         usage = await fetchKiroUsage({ credential: usable });
@@ -174,6 +208,7 @@ export class KiroStatusBar implements vscode.Disposable {
       }
     } catch (e) {
       credential = await this.controller.current();
+      this.activeCredential = credential;
       if (!credential) {
         this.snapshot = undefined;
         this.error = undefined;
@@ -202,15 +237,29 @@ export class KiroStatusBar implements vscode.Disposable {
     }
   }
 
+  private sessionExpiry(): number | undefined {
+    if (!isExpiryCountdownEnabled() || !this.activeCredential) return undefined;
+    return sessionExpiresAt(this.activeCredential, sessionExpiryHours());
+  }
+
   private render(): void {
     const usage = this.snapshot;
+    const expiresAt = this.sessionExpiry();
+    const now = Date.now();
+    const countdown =
+      expiresAt === undefined
+        ? undefined
+        : expiresAt <= now
+          ? "$(warning) expired"
+          : `$(clock) ${Math.ceil((expiresAt - now) / 60_000)}m`;
+    const suffix = countdown ? ` · ${countdown}` : "";
     if (usage) {
       const charges = usage.overage?.charges;
-      this.item.text = `$(symbol-numeric) KR ${usagePercent(usage)}%${charges !== undefined && charges > 0 ? ` · $${charges.toFixed(2)}` : ""}`;
+      this.item.text = `$(symbol-numeric) KR ${usagePercent(usage)}%${charges !== undefined && charges > 0 ? ` · $${charges.toFixed(2)}` : ""}${suffix}`;
     } else if (this.contextTokens > 0) {
-      this.item.text = `$(symbol-numeric) KR ~${formatTokenCount(this.contextTokens)}`;
+      this.item.text = `$(symbol-numeric) KR ~${formatTokenCount(this.contextTokens)}${suffix}`;
     } else {
-      this.item.text = "$(symbol-numeric) KR --";
+      this.item.text = `$(symbol-numeric) KR --${suffix}`;
     }
 
     const lines: string[] = [];
@@ -222,6 +271,13 @@ export class KiroStatusBar implements vscode.Disposable {
       lines.push(`↑ ${formatTokenCount(this.inputTokens)}${cache} · ↓ ${formatTokenCount(this.outputTokens)}`);
     }
     if (this.contextTokens > 0) lines.push(`Context: ~${formatTokenCount(this.contextTokens)} tokens`);
+    if (expiresAt !== undefined) {
+      lines.push(
+        expiresAt <= now
+          ? "Sign-in session expired; run 'Kiro: Sign In' again."
+          : `Session expires in ${formatResetDuration(expiresAt)} (${Math.ceil((expiresAt - now) / 60_000)} minutes)`,
+      );
+    }
 
     if (usage) {
       lines.push("", `**${usage.planName}**`);

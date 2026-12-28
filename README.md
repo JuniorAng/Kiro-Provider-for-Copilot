@@ -22,7 +22,7 @@ Login tokens are stored only in VS Code SecretStorage and are kept separate from
 ```bash
 npm install
 npm run build
-code --install-extension kiro-provider-for-copilot-0.1.2.vsix
+code --install-extension kiro-provider-for-copilot-0.1.3.vsix
 ```
 
 Or press F5 in VS Code to run the Extension Development Host.
@@ -40,7 +40,7 @@ Requires VS Code 1.116+. Tested on 1.151.1 and compatible with 1.138.0. The thin
 3. Open Chat, open the model picker, and choose a model from **Kiro**. If the group is hidden, open **Manage Models…** and enable it.
 4. For models that advertise thinking effort, pick **Thinking Effort** in the model's configuration.
 
-The status bar shows Kiro usage (e.g. `KR 446% · $138.37` when overage is active; percentages can exceed 100%). Hover it for total credits used, reset countdown, bonus/add-on grants, overage credits and charges, this session's credits and tokens, and the estimated context size. It refreshes every 5 minutes by default.
+The status bar shows Kiro usage (e.g. `KR 446% · $138.37 · $(clock) 480m` when overage is active; percentages can exceed 100%). The clock is the remaining minutes of the AWS IAM Identity Center / Builder ID sign-in session (default 8 hours); when it reaches zero the session expired and needs `Kiro: Sign In`. Hover for total credits used, session expiry, reset countdown, bonus/add-on grants, overage credits and charges, this session's credits and tokens, and the estimated context size. It refreshes every 5 minutes by default.
 
 Commands:
 
@@ -58,6 +58,8 @@ Settings:
 |---|---|---|
 | `kiroProvider.enableUsageStatusBar` | `true` | Show the Kiro usage item in the status bar |
 | `kiroProvider.usageRefreshInterval` | `5` | Minutes between usage refreshes (1-60) |
+| `kiroProvider.showExpiryCountdown` | `true` | Show sign-in session remaining time in the status bar; turn off if the account does not expire |
+| `kiroProvider.sessionExpiryHours` | `8` | Sign-in session lifetime in hours (1-24); match your IAM Identity Center session duration |
 
 ## How it works
 

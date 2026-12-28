@@ -142,6 +142,7 @@ describe("loginIdc", () => {
     assert.equal(cred.kiroClientId, "cid");
     assert.equal(cred.kiroClientSecret, "csec");
     assert.equal(cred.kiroOidcRegion, "us-east-1");
+    assert.equal(typeof cred.authorizedAt, "number");
     assert.match(cred.accountId, /^[0-9a-f-]{36}$/);
     assert.deepEqual(codes, [["https://verify", "Confirm code UC in the browser"]]);
     const register = calls.find(c => c.url.endsWith("/client/register")).body;

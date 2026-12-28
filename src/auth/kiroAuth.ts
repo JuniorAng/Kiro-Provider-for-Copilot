@@ -248,6 +248,7 @@ function newCredential(tokens: Tokens, profile: ProfileRow): KiroOAuthCredential
     access: tokens.access,
     refresh: tokens.refresh,
     expires: tokens.expires,
+    authorizedAt: Date.now(),
     region: profile.region,
     accountId: randomUUID(),
     kiroProfileArn: profile.kiroProfileArn,
@@ -474,6 +475,21 @@ export async function refreshCredential(
 
 export function needsRefresh(credential: KiroCredential, leewayMs = 300_000, now = Date.now()): boolean {
   return credential.kind === "oauth" && credential.expires - leewayMs <= now;
+}
+
+/** Default AWS IAM Identity Center/Builder ID session lifetime in hours. */
+export const DEFAULT_SESSION_EXPIRY_HOURS = 8;
+
+/**
+ * End of the interactive sign-in session (epoch ms). Access tokens refresh automatically;
+ * this deadline is the OIDC/Builder ID session itself, which cannot be extended by refresh.
+ */
+export function sessionExpiresAt(
+  credential: KiroCredential,
+  hours = DEFAULT_SESSION_EXPIRY_HOURS,
+): number | undefined {
+  if (credential.kind !== "oauth" || !credential.kiroClientId || credential.authorizedAt === undefined) return undefined;
+  return credential.authorizedAt + hours * 3_600_000;
 }
 
 export function credentialCacheKey(credential: KiroCredential): string {

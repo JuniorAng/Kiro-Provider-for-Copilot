@@ -62,7 +62,17 @@ export class KiroAuthController {
     const raw = await this.secrets.get(SECRET_KEY);
     if (!raw) return undefined;
     try {
-      return parseCredential(JSON.parse(raw));
+      const parsed = parseCredential(JSON.parse(raw));
+      if (parsed?.kind === "oauth" && parsed.authorizedAt === undefined) {
+        const migrated: KiroCredential = { ...parsed, authorizedAt: Date.now() };
+        try {
+          await this.secrets.store(SECRET_KEY, JSON.stringify(migrated));
+        } catch {
+          // Keep the in-memory timestamp if the store write fails.
+        }
+        return migrated;
+      }
+      return parsed;
     } catch {
       return undefined;
     }

@@ -68,6 +68,15 @@ test("merges and trims preferences, preserving fields from earlier sign-ins", as
   });
 });
 
+test("migrates existing oauth credentials with an authorizedAt timestamp", async () => {
+  const secrets = fakeSecrets({ "kiroProvider.credential": JSON.stringify(idcCred) });
+  const controller = new KiroAuthController(secrets);
+  const cred = await controller.current();
+  assert.equal(typeof cred.authorizedAt, "number");
+  const stored = JSON.parse(secrets.map.get("kiroProvider.credential"));
+  assert.equal(stored.authorizedAt, cred.authorizedAt);
+});
+
 test("sign-out removes credential only and keeps remembered login info", async () => {
   const secrets = fakeSecrets({ "kiroProvider.credential": JSON.stringify(idcCred) });
   const controller = new KiroAuthController(secrets);

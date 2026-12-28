@@ -3,7 +3,7 @@
   "displayName": "Kiro for Copilot",
   "description": "Use your Kiro subscription models in VS Code Chat (GitHub Copilot Chat) with OMP-style auth. No kiro-cli required.",
   "publisher": "junior",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "license": "MIT",
   "engines": {
     "vscode": "^1.116.0"
@@ -81,6 +81,18 @@
           "minimum": 1,
           "maximum": 60,
           "description": "Minutes between Kiro usage refreshes."
+        },
+        "kiroProvider.showExpiryCountdown": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show remaining IAM Identity Center / Builder ID sign-in session time in the status bar."
+        },
+        "kiroProvider.sessionExpiryHours": {
+          "type": "number",
+          "default": 8,
+          "minimum": 1,
+          "maximum": 24,
+          "description": "Hours until the AWS IAM Identity Center / Builder ID sign-in session expires (default 8)."
         }
       }
     }
