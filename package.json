@@ -1,0 +1,100 @@
+{
+  "name": "kiro-provider-for-copilot",
+  "displayName": "Kiro for Copilot",
+  "description": "Use your Kiro subscription models in VS Code Chat (GitHub Copilot Chat) with OMP-style auth. No kiro-cli required.",
+  "publisher": "junior",
+  "version": "0.1.0",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.150.0"
+  },
+  "categories": [
+    "AI",
+    "Chat"
+  ],
+  "keywords": [
+    "ai",
+    "chat",
+    "copilot",
+    "github-copilot",
+    "language-models",
+    "llm",
+    "kiro",
+    "byok",
+    "aws"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "capabilities": {
+    "agentsWindow": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "languageModelChatProviders": [
+      {
+        "vendor": "kiro-omp",
+        "displayName": "Kiro",
+        "managementCommand": "kiroProvider.signIn"
+      }
+    ],
+    "commands": [
+      {
+        "command": "kiroProvider.signIn",
+        "category": "Kiro",
+        "title": "Sign In"
+      },
+      {
+        "command": "kiroProvider.signOut",
+        "category": "Kiro",
+        "title": "Sign Out"
+      },
+      {
+        "command": "kiroProvider.refreshModels",
+        "category": "Kiro",
+        "title": "Refresh Models"
+      },
+      {
+        "command": "kiroProvider.showLog",
+        "category": "Kiro",
+        "title": "Show Log"
+      },
+      {
+        "command": "kiroProvider.checkUsage",
+        "category": "Kiro",
+        "title": "Check Usage"
+      }
+    ],
+    "configuration": {
+      "title": "Kiro",
+      "properties": {
+        "kiroProvider.enableUsageStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the Kiro plan usage item in the status bar."
+        },
+        "kiroProvider.usageRefreshInterval": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 60,
+          "description": "Minutes between Kiro usage refreshes."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test test/*.test.cjs",
+    "build": "node scripts/package.cjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.150.0",
+    "typescript": "^5.9.2"
+  }
+}
