@@ -1,6 +1,5 @@
 /**
- * Kiro wire constants, hosts, and headers, adapted from OMP's
- * `@oh-my-pi/pi-catalog/src/wire/kiro.ts` and `kiro-cli.ts`.
+ * Kiro wire constants, hosts, and headers.
  * No vscode import: usable from pure tests.
  */
 

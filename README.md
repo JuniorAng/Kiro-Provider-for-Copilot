@@ -2,14 +2,14 @@
 
 # Kiro for Copilot
 
-Use your Kiro subscription models in VS Code Chat (GitHub Copilot Chat), with the same authentication flows and wire protocol that [omp](https://omp.sh) uses — **no `kiro-cli` required**.
+Use your Kiro subscription models in VS Code Chat (GitHub Copilot Chat), with direct Kiro authentication and streaming — **no `kiro-cli` required**.
 
 Unofficial community project. Not affiliated with, endorsed by, or sponsored by AWS or Kiro.
 
 ## Why this instead of kiro-relay
 
 - kiro-relay reads credentials from `kiro-cli`'s SQLite database and shells out to `kiro-cli` to renew tokens. Missing/broken `kiro-cli` means no models.
-- This extension talks to Kiro directly, using the protocol from omp's open-source Kiro provider:
+- This extension talks to Kiro directly:
   - AWS IAM Identity Center / Builder ID device-code login (`oidc.<region>.amazonaws.com`)
   - Google / GitHub device login (`prod.us-east-1.auth.desktop.kiro.dev`)
   - `ksk_…` API keys
@@ -17,14 +17,14 @@ Unofficial community project. Not affiliated with, endorsed by, or sponsored by 
   - `ListAvailableModels` for the credential-scoped model roster
   - `GenerateAssistantResponse` with AWS event-stream decoding, tool calls, thinking, images, and token usage
 
-Login tokens are stored only in VS Code SecretStorage and are kept separate from omp's `agent.db`. Both tools can refresh independently without signing each other out.
+Login tokens are stored only in VS Code SecretStorage and kept separate from other tools' credential stores, so each tool can refresh independently without signing the other out.
 
 ## Install
 
 ```bash
 npm install
 npm run build
-code --install-extension kiro-provider-for-copilot-0.1.5.vsix
+code --install-extension kiro-provider-for-copilot-0.1.6.vsix
 ```
 
 Or press F5 in VS Code to run the Extension Development Host.
@@ -92,4 +92,4 @@ The extension only talks to Kiro endpoints (`oidc.<region>.amazonaws.com`, `mana
 
 ## License
 
-MIT. Adapted from omp's MIT-licensed Kiro provider (`@oh-my-pi/pi-ai`, `@oh-my-pi/pi-catalog`) and kiro-relay's MIT-licensed event-stream decoder.
+MIT. Event-stream framing follows kiro-relay's MIT-licensed decoder.

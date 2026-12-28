@@ -1,7 +1,6 @@
 /**
  * Kiro sign-in and token refresh: IAM Identity Center and Builder ID (SSO-OIDC device grant),
  * Google/GitHub (Kiro's social device flow), and `ksk_` API keys. Pure: no vscode import.
- * Adapted from OMP's registry/oauth/kiro.ts.
  */
 import { createHash, randomUUID } from "node:crypto";
 import {

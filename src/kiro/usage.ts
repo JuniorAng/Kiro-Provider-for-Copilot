@@ -1,6 +1,6 @@
 /**
- * Kiro credit usage from `AmazonCodeWhispererService.GetUsageLimits`,
- * adapted from OMP's `usage/kiro.ts`. Pure: no vscode import.
+ * Kiro credit usage from `AmazonCodeWhispererService.GetUsageLimits`.
+ * Pure: no vscode import.
  */
 import type { KiroCredential } from "../types";
 import { kiroManagementRequest } from "./wire";

@@ -192,7 +192,7 @@ export function activate(context: vscode.ExtensionContext): void {
     out,
     statusBar,
     provider,
-    vscode.lm.registerLanguageModelChatProvider("kiro-omp", provider),
+    vscode.lm.registerLanguageModelChatProvider("kiro", provider),
     vscode.commands.registerCommand("kiroProvider.signIn", signIn),
     vscode.commands.registerCommand("kiroProvider.signOut", signOut),
     vscode.commands.registerCommand("kiroProvider.refreshModels", () => provider.refreshModels()),

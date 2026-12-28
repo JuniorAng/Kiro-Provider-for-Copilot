@@ -1,5 +1,5 @@
 // Builds the GenerateAssistantResponse request body from VS Code chat messages. Pure module: no vscode import.
-// Structure rules follow OMP's Kiro transform: alternating turns, paired tool results, sanitized schemas.
+// Structure rules: alternating turns, paired tool results and sanitized schemas.
 
 import { createHash } from "node:crypto";
 import type { VscodeMessageLike, VscodeToolLike } from "../types";

@@ -1,14 +1,14 @@
 {
   "name": "kiro-provider-for-copilot",
   "displayName": "Kiro for Copilot",
-  "description": "Use your Kiro subscription models in VS Code Chat (GitHub Copilot Chat) with OMP-style auth. No kiro-cli required.",
+  "description": "Use your Kiro subscription models in VS Code Chat (GitHub Copilot Chat) with direct Kiro auth. No kiro-cli required.",
   "publisher": "junior",
   "icon": "images/icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/JuniorAng/Kiro-Provider-for-Copilot.git"
   },
-  "version": "0.1.5",
+  "version": "0.1.6",
   "license": "MIT",
   "engines": {
     "vscode": "^1.115.0"
@@ -40,7 +40,7 @@
   "contributes": {
     "languageModelChatProviders": [
       {
-        "vendor": "kiro-omp",
+        "vendor": "kiro",
         "displayName": "Kiro",
         "managementCommand": "kiroProvider.signIn"
       }
