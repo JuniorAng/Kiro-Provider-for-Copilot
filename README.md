@@ -1,3 +1,5 @@
+<img src="images/icon.png" alt="Kiro for Copilot" width="96">
+
 # Kiro for Copilot
 
 Use your Kiro subscription models in VS Code Chat (GitHub Copilot Chat), with the same authentication flows and wire protocol that [omp](https://omp.sh) uses — **no `kiro-cli` required**.
@@ -22,7 +24,7 @@ Login tokens are stored only in VS Code SecretStorage and are kept separate from
 ```bash
 npm install
 npm run build
-code --install-extension kiro-provider-for-copilot-0.1.3.vsix
+code --install-extension kiro-provider-for-copilot-0.1.4.vsix
 ```
 
 Or press F5 in VS Code to run the Extension Development Host.
