@@ -3,10 +3,10 @@
   "displayName": "Kiro for Copilot",
   "description": "Use your Kiro subscription models in VS Code Chat (GitHub Copilot Chat) with OMP-style auth. No kiro-cli required.",
   "publisher": "junior",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "engines": {
-    "vscode": "^1.150.0"
+    "vscode": "^1.116.0"
   },
   "categories": [
     "AI",
@@ -94,7 +94,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@types/vscode": "^1.150.0",
+    "@types/vscode": "1.116.0",
     "typescript": "^5.9.2"
   }
 }

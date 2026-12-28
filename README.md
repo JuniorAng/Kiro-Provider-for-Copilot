@@ -22,12 +22,12 @@ Login tokens are stored only in VS Code SecretStorage and are kept separate from
 ```bash
 npm install
 npm run build
-code --install-extension kiro-provider-for-copilot-0.1.0.vsix
+code --install-extension kiro-provider-for-copilot-0.1.1.vsix
 ```
 
 Or press F5 in VS Code to run the Extension Development Host.
 
-Requires VS Code 1.150+ (tested on 1.151.1). The thinking-effort picker and reasoning display use features available from 1.142 onward.
+Requires VS Code 1.116+. Tested on 1.151.1 and compatible with 1.138.0. The thinking-effort picker and reasoning display use features available from 1.142 onward and are skipped on older builds.
 
 ## Usage
 
