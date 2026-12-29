@@ -4,7 +4,7 @@ import { credentialCacheKey, KiroAuthError } from "./auth/kiroAuth";
 import type { KiroAuthController } from "./authController";
 import { resolveRequestFields, thinkingConfigurationSchema } from "./kiro/effort";
 import { listAvailableModels } from "./kiro/models";
-import { streamKiroChat } from "./kiro/stream";
+import { streamKiroChat, toUsagePayload } from "./kiro/stream";
 import { KiroHttpError } from "./kiro/wire";
 import { isDataPartValue, runtimeDataPartCtor, runtimeThinkingPartCtor } from "./runtimeParts";
 import type { KiroStatusBar } from "./statusBar";
@@ -171,7 +171,8 @@ export class KiroChatProvider implements vscode.LanguageModelChatProvider, vscod
     try {
       if (token.isCancellationRequested) abort.abort();
       const kiroModel = await this.resolveModel(model.id);
-      this.statusBar?.setContextTokens(estimateContextTokens(messages, options.tools));
+      const contextEstimate = estimateContextTokens(messages, options.tools);
+      this.statusBar?.setContextTokens(contextEstimate);
       // Older VS Code builds send `modelOptions` or other spellings of the same picker value.
       const picked: { modelConfiguration?: Record<string, unknown>; modelOptions?: Record<string, unknown> } = options;
       const raw = picked.modelConfiguration ?? picked.modelOptions ?? {};
@@ -207,27 +208,20 @@ export class KiroChatProvider implements vscode.LanguageModelChatProvider, vscod
           case "end": {
             closeThinking();
             this.statusBar?.recordUsage(ev.tokenUsage, ev.credits);
-            this.log(`end: stopReason=${ev.stopReason ?? "none"} credits=${ev.credits ?? "none"}`);
+            const payload = toUsagePayload(ev.tokenUsage, contextEstimate);
+            this.log(
+              `end: stopReason=${ev.stopReason ?? "none"} credits=${ev.credits ?? "none"} promptTokens=${payload?.prompt_tokens ?? "none"} contextPct=${ev.contextUsagePercentage ?? "none"}`,
+            );
             if (ev.refusal || ev.stopReason === "CONTENT_FILTERED") {
               const detail = [ev.refusal?.category, ev.refusal?.explanation].filter(Boolean).join(": ");
               throw new Error(`Kiro refused this request${detail ? ` (${detail})` : "."}`);
             }
-            const u = ev.tokenUsage;
             const dataPart = runtimeDataPartCtor(vscode);
-            if (u && dataPart) {
-              const prompt = u.uncachedInputTokens + u.cacheReadInputTokens + u.cacheWriteInputTokens;
-              const usagePart =
-                new dataPart(
-                  new TextEncoder().encode(
-                    JSON.stringify({
-                      prompt_tokens: prompt,
-                      completion_tokens: u.outputTokens,
-                      total_tokens: prompt + u.outputTokens,
-                      prompt_tokens_details: { cached_tokens: u.cacheReadInputTokens },
-                    }),
-                  ),
-                  "usage",
-                ) as unknown as vscode.LanguageModelResponsePart;
+            if (payload && dataPart) {
+              const usagePart = new dataPart(
+                new TextEncoder().encode(JSON.stringify(payload)),
+                "usage",
+              ) as unknown as vscode.LanguageModelResponsePart;
               progress.report(usagePart);
             }
             break;

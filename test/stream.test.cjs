@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { streamKiroChat } = require("../out/kiro/stream.js");
+const { streamKiroChat, toUsagePayload } = require("../out/kiro/stream.js");
 const { encodeEventStreamFrame } = require("../out/kiro/eventstream.js");
 
 const enc = new TextEncoder();
@@ -196,6 +196,50 @@ test("throws when the stream has no visible output", async () => {
     collect(streamKiroChat({ getToken: async () => oauth(), modelId: "m", messages, fetch })),
     /empty response/,
   );
+});
+
+test("usage payload uses real token counts when Kiro reports them", () => {
+  assert.deepEqual(
+    toUsagePayload({ uncachedInputTokens: 100, outputTokens: 20, cacheReadInputTokens: 30, cacheWriteInputTokens: 5 }, 999),
+    {
+      prompt_tokens: 135,
+      completion_tokens: 20,
+      total_tokens: 155,
+      prompt_tokens_details: { cached_tokens: 30 },
+    },
+  );
+});
+
+test("usage payload ignores fallback prompt tokens when tokenUsage is reported", () => {
+  assert.deepEqual(
+    toUsagePayload({ uncachedInputTokens: 100, outputTokens: 20, cacheReadInputTokens: 30, cacheWriteInputTokens: 5 }, 7),
+    {
+      prompt_tokens: 135,
+      completion_tokens: 20,
+      total_tokens: 155,
+      prompt_tokens_details: { cached_tokens: 30 },
+    },
+  );
+});
+
+test("usage payload uses fallback prompt tokens when tokenUsage is missing", () => {
+  assert.deepEqual(toUsagePayload(undefined, 25000), {
+    prompt_tokens: 25000,
+    completion_tokens: 0,
+    total_tokens: 25000,
+    prompt_tokens_details: { cached_tokens: 0 },
+  });
+});
+
+test("usage payload uses fallback prompt tokens when tokenUsage is zero", () => {
+  assert.deepEqual(
+    toUsagePayload({ uncachedInputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheWriteInputTokens: 0 }, 10000),
+    { prompt_tokens: 10000, completion_tokens: 0, total_tokens: 10000, prompt_tokens_details: { cached_tokens: 0 } },
+  );
+});
+
+test("usage payload is omitted when tokenUsage is missing and fallback is zero", () => {
+  assert.equal(toUsagePayload(undefined, 0), undefined);
 });
 
 test("aborts quietly", async () => {

@@ -20,6 +20,42 @@ export interface StreamKiroChatOptions {
   log?: (msg: string) => void;
 }
 
+export interface ChatUsagePayload {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  prompt_tokens_details: { cached_tokens: number };
+}
+
+/**
+ * VS Code usage payload for the Copilot context indicator. Kiro often omits
+ * `tokenUsage`, so the caller supplies `fallbackPromptTokens` (a local estimate
+ * of the request size). `contextUsagePercentage` is not a token count and is not used here.
+ */
+export function toUsagePayload(
+  tokenUsage: TokenUsage | undefined,
+  fallbackPromptTokens: number,
+): ChatUsagePayload | undefined {
+  if (tokenUsage) {
+    const prompt = tokenUsage.uncachedInputTokens + tokenUsage.cacheReadInputTokens + tokenUsage.cacheWriteInputTokens;
+    if (prompt > 0 || tokenUsage.outputTokens > 0) {
+      return {
+        prompt_tokens: prompt,
+        completion_tokens: tokenUsage.outputTokens,
+        total_tokens: prompt + tokenUsage.outputTokens,
+        prompt_tokens_details: { cached_tokens: tokenUsage.cacheReadInputTokens },
+      };
+    }
+  }
+  if (fallbackPromptTokens <= 0) return undefined;
+  return {
+    prompt_tokens: fallbackPromptTokens,
+    completion_tokens: 0,
+    total_tokens: fallbackPromptTokens,
+    prompt_tokens_details: { cached_tokens: 0 },
+  };
+}
+
 type OutputEvent = Exclude<KiroChatEvent, { type: "end" }>;
 
 interface StreamMeta {
